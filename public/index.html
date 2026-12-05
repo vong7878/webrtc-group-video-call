@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ໂທຫຼາຍຄົນ + ແຊຣ໌ໜ້າຈໍ + ແຊັດ</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: sans-serif;
+      background: #121212;
+      color: #ffffff;
+      margin: 0;
+      padding: 20px;
+    }
+    h2 {
+      text-align: center;
+      margin-top: 0;
+    }
+    .controls {
+      margin-bottom: 20px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    input, button {
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: none;
+      font-size: 14px;
+    }
+    input {
+      background: #1f2937;
+      color: #fff;
+      border: 1px solid #374151;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button.screen { background: #059669; }
+    button.screen:hover { background: #047857; }
+    button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+
+    .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 20px;
+      max-width: 1300px;
+      margin: 0 auto;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .main-layout { grid-template-columns: 1fr; }
+    }
+
+    #videos {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+    .video-card {
+      background: #1e1e1e;
+      padding: 10px;
+      border-radius: 12px;
+      border: 2px solid #333;
+    }
+    .video-card p {
+      margin: 0 0 8px 0;
+      font-size: 14px;
+      color: #e2e8f0;
+      font-weight: bold;
+    }
+    video {
+      width: 100%;
+      background: #000;
+      border-radius: 8px;
+    }
+
+    .chat-box {
+      background: #1e1e1e;
+      border: 2px solid #333;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      height: 520px;
+    }
+    .chat-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid #333;
+      font-weight: bold;
+      background: #262626;
+      border-radius: 10px 10px 0 0;
+    }
+    #chatMessages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* ແຍກຂໍ້ຄວາມຂອງເຮົາ vs ຄົນອື່ນ */
+    .msg {
+      max-width: 82%;
+      padding: 8px 11px;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+    .msg-other {
+      align-self: flex-start;
+      background: #2a2a2a;
+      border-bottom-left-radius: 2px;
+    }
+    .msg-self {
+      align-self: flex-end;
+      background: #1d4ed8;
+      border-bottom-right-radius: 2px;
+    }
+    .msg-meta {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+    .msg-self .msg-meta {
+      color: #dbeafe;
+      text-align: right;
+    }
+    .msg-text {
+      word-break: break-word;
+      color: #ffffff;
+    }
+
+    .chat-form {
+      display: flex;
+      gap: 8px;
+      padding: 10px;
+      border-top: 1px solid #333;
+    }
+    .chat-form input {
+      flex: 1;
+      min-width: 0;
+    }
+  </style>
+</head>
+<body>
+  <h2>ໂທວິດີໂອແບບຫຼາຍຄົນ + ແຊຣ໌ໜ້າຈໍ + ແຊັດ</h2>
+
+  <div class="controls">
+    <input type="text" id="nameInput" placeholder="ຊື່ຂອງທ່ານ (ເຊັ່ນ: Saisathone)" />
+    <input type="text" id="roomInput" placeholder="ລະຫັດຫ້ອງ" value="room1" />
+    <button id="joinBtn">ເຂົ້າຫ້ອງ & ເປີດກ້ອງ</button>
+    <button id="muteAudioBtn">ປິດ/ເປີດ ໄມ</button>
+    <button id="toggleVideoBtn">ປິດ/ເປີດ ກ້ອງ</button>
+    <button id="shareScreenBtn" class="screen">ແຊຣ໌ໜ້າຈໍ</button>
+    <button id="hangupBtn" class="danger">ອອກຈາກສາຍ</button>
+  </div>
+
+  <div class="main-layout">
+    <div id="videos"></div>
+
+    <div class="chat-box">
+      <div class="chat-header">ແຊັດໃນຫ້ອງ</div>
+      <div id="chatMessages"></div>
+      <form class="chat-form" id="chatForm">
+        <input type="text" id="chatInput" placeholder="ພິມຂໍ້ຄວາມ..." autocomplete="off" />
+        <button type="submit">ສົ່ງ</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const videosContainer = document.getElementById('videos');
+    const nameInput = document.getElementById('nameInput');
+    const roomInput = document.getElementById('roomInput');
+    const shareScreenBtn = document.getElementById('shareScreenBtn');
+    const chatMessages = document.getElementById('chatMessages');
+    const chatForm = document.getElementById('chatForm');
+    const chatInput = document.getElementById('chatInput');
+
+    let localStream;
+    let screenStream;
+    let isSharingScreen = false;
+    let currentRoom;
+    let myName = '';
+
+    const peers = {};     // { [userId]: RTCPeerConnection }
+    const peerNames = {}; // { [userId]: username }
+
+    const rtcConfig = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' }
+      ]
+    };
+
+    function getDisplayName() {
+      const typed = nameInput.value.trim();
+      if (typed) {
+        myName = typed;
+        return myName;
+      }
+      if (myName) return myName;
+      return socket.id ? `ຜູ້ໃຊ້ ${socket.id.slice(0, 5)}` : 'ເຮົາ';
+    }
+
+    async function startMedia() {
+      const labelName = getDisplayName();
+      if (localStream) {
+        addVideoElement('local', `${labelName} (You)`, localStream, true);
+        return localStream;
+      }
+      localStream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: true
+      });
+      addVideoElement('local', `${labelName} (You)`, localStream, true);
+      return localStream;
+    }
+
+    function addVideoElement(id, label, stream, isMuted = false) {
+      let card = document.getElementById(`card-${id}`);
+      if (!card) {
+        card = document.createElement('div');
+        card.className = 'video-card';
+        card.id = `card-${id}`;
+
+        const title = document.createElement('p');
+        title.id = `title-${id}`;
+        title.textContent = label;
+
+        const video = document.createElement('video');
+        video.id = `video-${id}`;
+        video.autoplay = true;
+        video.playsInline = true;
+        video.muted = isMuted;
+
+        card.appendChild(title);
+        card.appendChild(video);
+        videosContainer.appendChild(card);
+      } else {
+        const title = document.getElementById(`title-${id}`);
+        if (title) title.textContent = label;
+      }
+
+      const videoEl = document.getElementById(`video-${id}`);
+      videoEl.srcObject = stream;
+    }
+
+    function removeVideoElement(id) {
+      const card = document.getElementById(`card-${id}`);
+      if (card) card.remove();
+    }
+
+    function getActiveVideoTrack() {
+      if (isSharingScreen && screenStream) {
+        return screenStream.getVideoTracks()[0];
+      }
+      return localStream ? localStream.getVideoTracks()[0] : null;
+    }
+
+    function createPeerConnection(targetId, targetName, isInitiator) {
+      if (targetName) peerNames[targetId] = targetName;
+      if (peers[targetId]) return peers[targetId];
+
+      const pc = new RTCPeerConnection(rtcConfig);
+      peers[targetId] = pc;
+
+      if (localStream) {
+        const audioTrack = localStream.getAudioTracks()[0];
+        if (audioTrack) pc.addTrack(audioTrack, localStream);
+
+        const videoTrack = getActiveVideoTrack();
+        if (videoTrack) pc.addTrack(videoTrack, isSharingScreen ? screenStream : localStream);
+      }
+
+      pc.ontrack = (event) => {
+        const displayName = peerNames[targetId] || `ຜູ້ໃຊ້ ${targetId.slice(0, 5)}`;
+        addVideoElement(targetId, displayName, event.streams[0], false);
+      };
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          socket.emit('ice-candidate', {
+            targetId,
+            candidate: event.candidate
+          });
+        }
+      };
+
+      if (isInitiator) {
+        pc.onnegotiationneeded = async () => {
+          try {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            socket.emit('offer', {
+              targetId,
+              sdp: pc.localDescription
+            });
+          } catch (err) {
+            console.error('Offer error:', err);
+          }
+        };
+      }
+
+      return pc;
+    }
+
+    async function replaceVideoTrackForAllPeers(newTrack) {
+      for (const userId of Object.keys(peers)) {
+        const pc = peers[userId];
+        const sender = pc.getSenders().find((s) => s.track && s.track.kind === 'video');
+        if (sender && newTrack) {
+          await sender.replaceTrack(newTrack);
+        }
+      }
+    }
+
+    async function startScreenShare() {
+      if (!localStream) await startMedia();
+      try {
+        screenStream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: false
+        });
+        const screenTrack = screenStream.getVideoTracks()[0];
+        isSharingScreen = true;
+
+        await replaceVideoTrackForAllPeers(screenTrack);
+        addVideoElement('local', `${getDisplayName()} (ກຳລັງແຊຣ໌ໜ້າຈໍ)`, screenStream, true);
+        shareScreenBtn.textContent = 'ຢຸດແຊຣ໌ໜ້າຈໍ';
+
+        screenTrack.onended = () => {
+          stopScreenShare();
+        };
+      } catch (err) {
+        console.error('Screen share cancelled/error:', err);
+      }
+    }
+
+    async function stopScreenShare() {
+      if (!isSharingScreen) return;
+      isSharingScreen = false;
+
+      if (screenStream) {
+        screenStream.getTracks().forEach((t) => t.stop());
+        screenStream = null;
+      }
+
+      const cameraTrack = localStream ? localStream.getVideoTracks()[0] : null;
+      await replaceVideoTrackForAllPeers(cameraTrack);
+
+      if (localStream) {
+        addVideoElement('local', `${getDisplayName()} (You)`, localStream, true);
+      }
+      shareScreenBtn.textContent = 'ແຊຣ໌ໜ້າຈໍ';
+    }
+
+    shareScreenBtn.addEventListener('click', () => {
+      if (!isSharingScreen) startScreenShare();
+      else stopScreenShare();
+    });
+
+    document.getElementById('joinBtn').addEventListener('click', async () => {
+      currentRoom = roomInput.value.trim();
+      if (!currentRoom) return alert('ກະລຸນາໃສ່ລະຫັດຫ້ອງກ່ອນ');
+
+      myName = getDisplayName();
+      await startMedia();
+      socket.emit('join-room', { roomId: currentRoom, username: myName });
+    });
+
+    socket.on('all-users', (usersList) => {
+      for (const u of usersList) {
+        peerNames[u.id] = u.username;
+        createPeerConnection(u.id, u.username, true);
+      }
+    });
+
+    socket.on('offer', async (payload) => {
+      await startMedia();
+      const pc = createPeerConnection(payload.senderId, payload.senderName, false);
+      await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      socket.emit('answer', {
+        targetId: payload.senderId,
+        sdp: pc.localDescription
+      });
+    });
+
+    socket.on('answer', async (payload) => {
+      const pc = peers[payload.senderId];
+      if (pc) {
+        await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+      }
+    });
+
+    socket.on('ice-candidate', async (payload) => {
+      const pc = peers[payload.senderId];
+      if (pc && payload.candidate) {
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+        } catch (err) {
+          console.error('ICE error:', err);
+        }
+      }
+    });
+
+    socket.on('user-disconnected', (userId) => {
+      if (peers[userId]) {
+        peers[userId].close();
+        delete peers[userId];
+      }
+      delete peerNames[userId];
+      removeVideoElement(userId);
+    });
+
+    // ສົ່ງ ແລະ ຮັບຂໍ້ຄວາມແຊັດ (ແຍກຝັ່ງຂວາ = ເຮົາ, ຝັ່ງຊ້າຍ = ຄົນອື່ນ)
+    chatForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = chatInput.value.trim();
+      if (!text) return;
+
+      const currentSenderName = getDisplayName();
+      socket.emit('chat-message', {
+        roomId: currentRoom || roomInput.value.trim(),
+        message: text,
+        senderName: currentSenderName
+      });
+      chatInput.value = '';
+    });
+
+    socket.on('chat-message', ({ senderId, senderName, message, time }) => {
+      const isMe = senderId === socket.id;
+
+      const item = document.createElement('div');
+      item.className = `msg ${isMe ? 'msg-self' : 'msg-other'}`;
+
+      const meta = document.createElement('div');
+      meta.className = 'msg-meta';
+      meta.textContent = isMe ? `${senderName} (ເຮົາ) • ${time}` : `${senderName} • ${time}`;
+
+      const body = document.createElement('div');
+      body.className = 'msg-text';
+      body.textContent = message;
+
+      item.appendChild(meta);
+      item.appendChild(body);
+      chatMessages.appendChild(item);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    });
+
+    // ປິດ/ເປີດ ໄມ
+    document.getElementById('muteAudioBtn').addEventListener('click', () => {
+      if (!localStream) return;
+      const audioTrack = localStream.getAudioTracks()[0];
+      if (audioTrack) audioTrack.enabled = !audioTrack.enabled;
+    });
+
+    // ປິດ/ເປີດ ກ້ອງ
+    document.getElementById('toggleVideoBtn').addEventListener('click', () => {
+      if (!localStream) return;
+      const videoTrack = localStream.getVideoTracks()[0];
+      if (videoTrack) videoTrack.enabled = !videoTrack.enabled;
+    });
+
+    // ອອກຈາກສາຍ
+    document.getElementById('hangupBtn').addEventListener('click', async () => {
+      await stopScreenShare();
+      Object.keys(peers).forEach((id) => {
+        peers[id].close();
+        delete peers[id];
+        removeVideoElement(id);
+      });
+      if (localStream) {
+        localStream.getTracks().forEach((track) => track.stop());
+        localStream = null;
+      }
+      removeVideoElement('local');
+    });
+  </script>
+</body>
+</html>
