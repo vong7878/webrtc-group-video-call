@@ -1002,29 +1002,52 @@
       return localStream;
     }
 
-    switchCameraBtn.addEventListener('click', async () => {
+   switchCameraBtn.addEventListener('click', async () => {
       if (isSharingScreen) {
         alert('ກະລຸນາຢຸດແຊຣ໌ຈໍກ່ອນສະຫຼັບກ້ອງ');
         return;
       }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        alert('Browser ຫຼື ແອັບນີ້ບໍ່ຮອງຮັບການສະຫຼັບກ້ອງ');
+        return;
+      }
+
       const nextMode = currentFacingMode === 'user' ? 'environment' : 'user';
+
       try {
-        const nextStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: nextMode },
-          audio: true
-        });
-
-        const nextVideoTrack = nextStream.getVideoTracks()[0];
-        const nextAudioTrack = nextStream.getAudioTracks()[0];
-
-        if (nextAudioTrack) nextAudioTrack.enabled = !isAudioMuted;
-        if (nextVideoTrack) nextVideoTrack.enabled = !isVideoOff;
-
+        // ປິດ video track ເກົ່າກ່ອນເພື່ອຫຼຸດການຊົນກັນຂອງກ້ອງໃນມືຖື/WebView
         if (localStream) {
-          localStream.getTracks().forEach((t) => t.stop());
+          localStream.getVideoTracks().forEach((t) => t.stop());
         }
 
-        localStream = nextStream;
+        let newVideoStream;
+        try {
+          newVideoStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: nextMode } },
+            audio: false
+          });
+        } catch {
+          // ຖ້າ ideal ບໍ່ຜ່ານ ໃຫ້ລອງແບບທົ່ວໄປ
+          newVideoStream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+          });
+        }
+
+        const nextVideoTrack = newVideoStream.getVideoTracks()[0];
+        if (!nextVideoTrack) {
+          throw new Error('No video track');
+        }
+        nextVideoTrack.enabled = !isVideoOff;
+
+        // ສ້າງ localStream ໃໝ່ໂດຍຮັກສາ audioTrack ເກົ່າໄວ້ (ຖ້າມີ)
+        const existingAudioTracks = localStream ? localStream.getAudioTracks() : [];
+        const combinedStream = new MediaStream([
+          nextVideoTrack,
+          ...existingAudioTracks
+        ]);
+
+        localStream = combinedStream;
         currentFacingMode = nextMode;
 
         await replaceVideoTrackForAllPeers(nextVideoTrack);
@@ -1034,7 +1057,7 @@
         setStreamEntry('local', `${labelName} (You • ${camTag})`, localStream, true);
       } catch (err) {
         console.error('Switch camera error:', err);
-        alert('ບໍ່ສາມາດສະຫຼັບກ້ອງໄດ້ໃນອຸປະກອນນີ້');
+        alert('ບໍ່ສາມາດສະຫຼັບກ້ອງໄດ້: ' + (err.message || 'ກ້ອງບໍ່ພ້ອມໃຊ້ງານ'));
       }
     });
 
