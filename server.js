@@ -9,7 +9,7 @@ const io = new Server(server);
 
 app.use(express.static('public'));
 
-const users = {};       // { [socket.id]: { username, userCode, roomId } }
+const users = {};           // { [socket.id]: { username, userCode, roomId } }
 const validRooms = new Set(); // ເກັບສະເພາະລະຫັດຫ້ອງທີ່ຖືກກົດ "ສ້າງຫ້ອງ" ແລ້ວ
 
 function generateUniqueUserCode() {
@@ -34,7 +34,6 @@ io.on('connection', (socket) => {
 
   socket.emit('init-user', { userCode });
 
-  // 1. ກົດສ້າງຫ້ອງ -> ສ້າງລະຫັດຫ້ອງໃໝ່ ແລະ ບັນທຶກໄວ້ໃນ validRooms
   socket.on('create-room', ({ username }, callback) => {
     const cleanName = (username && username.trim()) || users[socket.id].username;
     users[socket.id].username = cleanName;
@@ -51,7 +50,6 @@ io.on('connection', (socket) => {
     }
   });
 
-  // 2. ໃສ່ລະຫັດຫ້ອງແລ້ວກົດເຂົ້າຫ້ອງ -> ກວດວ່າມີລະຫັດຫ້ອງນີ້ແທ້ບໍ່
   socket.on('join-room', ({ roomId, username }, callback) => {
     const cleanRoom = (roomId || '').trim().toUpperCase();
     const cleanName = (username && username.trim()) || users[socket.id].username;
@@ -73,7 +71,6 @@ io.on('connection', (socket) => {
       return;
     }
 
-    // ອອກຈາກຫ້ອງເກົ່າກ່ອນ (ຖ້າມີ)
     const prevRoom = users[socket.id].roomId;
     if (prevRoom && prevRoom !== cleanRoom) {
       socket.leave(prevRoom);
@@ -96,7 +93,6 @@ io.on('connection', (socket) => {
           }))
       : [];
 
-    // ແຈ້ງຄົນໃນຫ້ອງວ່າມີຄົນໃໝ່ເຂົ້າມາ (ເພື່ອໃຫ້ເລີ່ມເຊື່ອມຕໍ່ WebRTC ກັນ)
     socket.to(cleanRoom).emit('user-joined', {
       id: socket.id,
       username: cleanName
@@ -118,7 +114,6 @@ io.on('connection', (socket) => {
     users[socket.id].roomId = null;
     socket.data.roomId = null;
 
-    // ຖ້າບໍ່ມີໃຜເຫຼືອໃນຫ້ອງແລ້ວ ໃຫ້ລຶບລະຫັດຫ້ອງນັ້ນອອກ
     const roomSockets = io.sockets.adapter.rooms.get(currentRoom);
     if (!roomSockets || roomSockets.size === 0) {
       validRooms.delete(currentRoom);
@@ -147,7 +142,7 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('chat-message', ({ roomId: targetRoom, message, senderName }) => {
+  socket.on('chat-message', ({ roomId: targetRoom, message, senderName, isSticker }) => {
     const rId = targetRoom || users[socket.id]?.roomId;
     if (!rId || !message || !message.trim()) return;
 
@@ -159,7 +154,33 @@ io.on('connection', (socket) => {
       senderId: socket.id,
       senderName: users[socket.id]?.username || `ຜູ້ໃຊ້ ${socket.id.slice(0, 5)}`,
       message: message.trim(),
+      isSticker: !!isSticker,
       time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    });
+  });
+
+  socket.on('raise-hand', ({ roomId: targetRoom, raised, senderName }) => {
+    const rId = targetRoom || users[socket.id]?.roomId;
+    if (!rId) return;
+
+    if (senderName && senderName.trim() && users[socket.id]) {
+      users[socket.id].username = senderName.trim();
+    }
+
+    io.to(rId).emit('hand-status', {
+      senderId: socket.id,
+      senderName: users[socket.id]?.username || `ຜູ້ໃຊ້ ${socket.id.slice(0, 5)}`,
+      raised: !!raised
+    });
+  });
+
+  socket.on('send-like', ({ roomId: targetRoom, senderName }) => {
+    const rId = targetRoom || users[socket.id]?.roomId;
+    if (!rId) return;
+
+    io.to(rId).emit('like-received', {
+      senderId: socket.id,
+      senderName: senderName || users[socket.id]?.username || `ຜູ້ໃຊ້ ${socket.id.slice(0, 5)}`
     });
   });
 
