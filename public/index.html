@@ -695,9 +695,11 @@
     </div>
   </section>
 
-  <script src="/socket.io/socket.io.js"></script>
+<script src="/socket.io/socket.io.js"></script>
   <script>
-    const socket = io();
+    const socket = io({
+      transports: ['websocket', 'polling']
+    });
 
     const homeScreen = document.getElementById('homeScreen');
     const roomScreen = document.getElementById('roomScreen');
@@ -753,15 +755,19 @@
     let unreadChatCount = 0;
     let totalLikes = 0;
 
-    const streamsMap = {};   // { [id]: { stream, label, isLocal } }
-    const raisedHands = {};  // { [id]: boolean }
-    let manualFocusId = null; // null = ໃຫ້ໝູ່ຢູ່ຈໍໃຫຍ່ອັດຕະໂນມັດ, ຈໍໂຕເອງຢູ່ 4 ແຈນ້ອຍເບື້ອງຂວາ
+    const streamsMap = {};       // { [id]: { stream, label, isLocal } }
+    const raisedHands = {};      // { [id]: boolean }
+    const pendingCandidates = {};// { [userId]: RTCIceCandidate[] }
+    let manualFocusId = null;
 
     const peers = {};     // { [userId]: RTCPeerConnection }
     const peerNames = {}; // { [userId]: username }
 
     const rtcConfig = {
-      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
     };
 
     socket.on('init-user', ({ userCode }) => {
@@ -828,7 +834,6 @@
     function renderStageAndPips() {
       const remoteIds = Object.keys(streamsMap).filter((id) => id !== 'local');
 
-      // ຄ່າເລີ່ມຕົ້ນ: ຖ້າມີໝູ່ ໃຫ້ໝູ່ຢູ່ຈໍໃຫຍ່ເຕັມຈໍ, ຈໍໂຕເອງ ('local') ຢູ່ 4 ແຈຈະຕຸລັດນ້ອຍໆເບື້ອງຂວາມື
       let stageId;
       if (manualFocusId && streamsMap[manualFocusId]) {
         stageId = manualFocusId;
@@ -851,7 +856,6 @@
       waitingOverlay.classList.toggle('hidden', remoteIds.length > 0);
       updateHandToast();
 
-      // ສະແດງຈໍນ້ອຍ 4 ແຈຈະຕຸລັດເບື້ອງຂວາມື (ຈະມີຈໍໂຕເອງ 'local' ສະເໝີເມື່ອໝູ່ຢູ່ຈໍໃຫຍ່)
       pipDock.innerHTML = '';
       Object.keys(streamsMap).forEach((id) => {
         if (id === stageId) return;
@@ -899,6 +903,7 @@
     function removeStreamEntry(id) {
       delete streamsMap[id];
       delete raisedHands[id];
+      delete pendingCandidates[id];
       if (manualFocusId === id) manualFocusId = null;
       renderStageAndPips();
     }
@@ -976,6 +981,11 @@
     }
 
     async function startMedia(facingMode = currentFacingMode) {
+      if (localStream) {
+        const labelName = getDisplayName();
+        setStreamEntry('local', `${labelName} (You)`, localStream, true);
+        return localStream;
+      }
       const labelName = getDisplayName();
       localStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode },
@@ -1086,10 +1096,19 @@
       return localStream ? localStream.getVideoTracks()[0] : null;
     }
 
-    function createPeerConnection(targetId, targetName, isInitiator) {
+    function closePeer(userId) {
+      if (peers[userId]) {
+        peers[userId].close();
+        delete peers[userId];
+      }
+      delete pendingCandidates[userId];
+    }
+
+    function createPeerConnection(targetId, targetName) {
       if (targetName) peerNames[targetId] = targetName;
       if (peers[targetId]) return peers[targetId];
 
+      pendingCandidates[targetId] = [];
       const pc = new RTCPeerConnection(rtcConfig);
       peers[targetId] = pc;
 
@@ -1116,22 +1135,38 @@
         }
       };
 
-      if (isInitiator) {
-        pc.onnegotiationneeded = async () => {
-          try {
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            socket.emit('offer', {
-              targetId,
-              sdp: pc.localDescription
-            });
-          } catch (err) {
-            console.error('Offer error:', err);
-          }
-        };
-      }
+      pc.oniceconnectionstatechange = () => {
+        console.log(`ICE state with ${targetId}:`, pc.iceConnectionState);
+        if (pc.iceConnectionState === 'failed') {
+          pc.restartIce();
+        }
+      };
 
       return pc;
+    }
+
+    async function sendOfferToUser(targetId, targetName) {
+      if (!localStream) await startMedia();
+      closePeer(targetId);
+      const pc = createPeerConnection(targetId, targetName);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      socket.emit('offer', {
+        targetId,
+        sdp: pc.localDescription
+      });
+    }
+
+    async function flushPendingCandidates(targetId, pc) {
+      const list = pendingCandidates[targetId] || [];
+      pendingCandidates[targetId] = [];
+      for (const cand of list) {
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(cand));
+        } catch (err) {
+          console.error('Flush ICE error:', err);
+        }
+      }
     }
 
     async function replaceVideoTrackForAllPeers(newTrack) {
@@ -1189,53 +1224,70 @@
       else stopScreenShare();
     });
 
-    socket.on('all-users', (usersList) => {
+    // ເມື່ອເຮົາເຂົ້າຫ້ອງແລ້ວ ເຫັນຄົນທີ່ຢູ່ໃນຫ້ອງກ່ອນແລ້ວ -> ສົ່ງ offer ຫາພວກເຂົາ
+    socket.on('all-users', async (usersList) => {
       for (const u of usersList) {
         peerNames[u.id] = u.username;
-        createPeerConnection(u.id, u.username, true);
-      }
-    });
-
-    socket.on('user-joined', ({ id, username }) => {
-      peerNames[id] = username;
-      createPeerConnection(id, username, false);
-    });
-
-    socket.on('offer', async (payload) => {
-      if (!localStream) await startMedia();
-      const pc = createPeerConnection(payload.senderId, payload.senderName, false);
-      await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      socket.emit('answer', {
-        targetId: payload.senderId,
-        sdp: pc.localDescription
-      });
-    });
-
-    socket.on('answer', async (payload) => {
-      const pc = peers[payload.senderId];
-      if (pc) {
-        await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
-      }
-    });
-
-    socket.on('ice-candidate', async (payload) => {
-      const pc = peers[payload.senderId];
-      if (pc && payload.candidate) {
         try {
-          await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+          await sendOfferToUser(u.id, u.username);
         } catch (err) {
-          console.error('ICE error:', err);
+          console.error('Send offer error:', err);
         }
       }
     });
 
-    socket.on('user-disconnected', (userId) => {
-      if (peers[userId]) {
-        peers[userId].close();
-        delete peers[userId];
+    // ເມື່ອມີຄົນໃໝ່ເຂົ້າຫ້ອງມາ -> ລໍຖ້າຮັບ offer ຈາກຄົນໃໝ່ (ບໍ່ຍິງ offer ຊ້ຳຊ້ອນ)
+    socket.on('user-joined', ({ id, username }) => {
+      peerNames[id] = username;
+      createPeerConnection(id, username);
+    });
+
+    socket.on('offer', async (payload) => {
+      try {
+        if (!localStream) await startMedia();
+        const pc = createPeerConnection(payload.senderId, payload.senderName);
+        await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+        await flushPendingCandidates(payload.senderId, pc);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        socket.emit('answer', {
+          targetId: payload.senderId,
+          sdp: pc.localDescription
+        });
+      } catch (err) {
+        console.error('Handle offer error:', err);
       }
+    });
+
+    socket.on('answer', async (payload) => {
+      try {
+        const pc = peers[payload.senderId];
+        if (pc) {
+          await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+          await flushPendingCandidates(payload.senderId, pc);
+        }
+      } catch (err) {
+        console.error('Handle answer error:', err);
+      }
+    });
+
+    socket.on('ice-candidate', async (payload) => {
+      if (!payload.candidate) return;
+      const pc = peers[payload.senderId];
+      if (!pc || !pc.remoteDescription || !pc.remoteDescription.type) {
+        if (!pendingCandidates[payload.senderId]) pendingCandidates[payload.senderId] = [];
+        pendingCandidates[payload.senderId].push(payload.candidate);
+        return;
+      }
+      try {
+        await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+      } catch (err) {
+        console.error('ICE error:', err);
+      }
+    });
+
+    socket.on('user-disconnected', (userId) => {
+      closePeer(userId);
       delete peerNames[userId];
       removeStreamEntry(userId);
     });
@@ -1317,10 +1369,7 @@
 
     async function cleanupCallAndReturnHome() {
       await stopScreenShare();
-      Object.keys(peers).forEach((id) => {
-        peers[id].close();
-        delete peers[id];
-      });
+      Object.keys(peers).forEach((id) => closePeer(id));
       Object.keys(streamsMap).forEach((id) => delete streamsMap[id]);
       Object.keys(raisedHands).forEach((id) => delete raisedHands[id]);
       if (localStream) {
