@@ -216,6 +216,31 @@
       box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
     }
 
+    .remote-hand-banner {
+      position: absolute;
+      left: 50%;
+      top: 64px;
+      transform: translateX(-50%);
+      background: rgba(245, 158, 11, 0.96);
+      color: #0f172a;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      z-index: 22;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      animation: handPulse 1.1s ease-in-out infinite alternate;
+    }
+
+    @keyframes handPulse {
+      from { transform: translateX(-50%) scale(1); }
+      to { transform: translateX(-50%) scale(1.04); }
+    }
+
     .waiting-overlay {
       position: absolute;
       inset: 0;
@@ -397,19 +422,6 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-    }
-
-    .chat-header-right {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .like-chat-btn {
-      background: #2563eb;
-      padding: 4px 10px;
-      font-size: 12px;
-      border-radius: 7px;
     }
 
     .close-chat-btn {
@@ -629,10 +641,11 @@
       <button id="backHomeBtn" class="secondary" type="button">ກັບໄປໜ້າທຳອິດ</button>
     </div>
 
-    <!-- ຈໍຫຼັກເຕັມຈໍ (ສະແດງໜ້າໝູ່ໃນຈໍເຮົາ / ສະແດງໜ້າເຮົາໃນຈໍໝູ່) -->
+    <!-- ຈໍຫຼັກເຕັມຈໍ -->
     <div class="main-stage">
       <video id="mainVideo" autoplay playsinline></video>
       <div id="mainVideoLabel" class="stage-label">ກຳລັງເຊື່ອມຕໍ່...</div>
+      <div id="remoteHandBanner" class="remote-hand-banner hidden">✋ ມີຄົນຍົກມື</div>
       <div id="handToast" class="hand-toast hidden">✋ ມີຄົນຍົກມື</div>
       <div id="waitingOverlay" class="waiting-overlay">
         <div>ລໍຖ້າໝູ່ເຂົ້າຫ້ອງ...</div>
@@ -643,17 +656,14 @@
     <!-- ໄລລອຍຂຶ້ນມາເທິງໜ້າຈໍ -->
     <div id="floatingReactions" class="floating-reactions"></div>
 
-    <!-- ຈໍນ້ອຍ 4 ແຈຈະຕຸລັດ ເບື້ອງຂວາມື (ໜ້າໂຕເອງ) -->
+    <!-- ຈໍນ້ອຍ 4 ແຈຈະຕຸລັດ ເບື້ອງຂວາມື -->
     <div id="pipDock" class="pip-dock"></div>
 
-    <!-- ກ່ອງແຊັດ + ສະຕິກເກີ + ກົດໄລ -->
+    <!-- ກ່ອງແຊັດ + ສະຕິກເກີ -->
     <div id="chatDrawer" class="chat-drawer hidden">
       <div class="chat-header">
         <span>ແຊັດໃນຫ້ອງ</span>
-        <div class="chat-header-right">
-          <button id="chatLikeBtn" class="like-chat-btn" type="button">👍 ໄລ (<span id="likeCountText">0</span>)</button>
-          <button id="closeChatBtn" class="close-chat-btn" type="button">ປິດ</button>
-        </div>
+        <button id="closeChatBtn" class="close-chat-btn" type="button">ປິດ</button>
       </div>
 
       <div id="chatMessages" class="chat-messages"></div>
@@ -695,7 +705,7 @@
     </div>
   </section>
 
-<script src="/socket.io/socket.io.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io({
       transports: ['websocket', 'polling']
@@ -719,6 +729,7 @@
     const backHomeBtn = document.getElementById('backHomeBtn');
     const mainVideo = document.getElementById('mainVideo');
     const mainVideoLabel = document.getElementById('mainVideoLabel');
+    const remoteHandBanner = document.getElementById('remoteHandBanner');
     const handToast = document.getElementById('handToast');
     const waitingOverlay = document.getElementById('waitingOverlay');
     const pipDock = document.getElementById('pipDock');
@@ -730,8 +741,6 @@
     const chatBadge = document.getElementById('chatBadge');
     const stickerBar = document.getElementById('stickerBar');
     const likeBtn = document.getElementById('likeBtn');
-    const chatLikeBtn = document.getElementById('chatLikeBtn');
-    const likeCountText = document.getElementById('likeCountText');
 
     const shareScreenBtn = document.getElementById('shareScreenBtn');
     const muteAudioBtn = document.getElementById('muteAudioBtn');
@@ -751,13 +760,14 @@
     let isAudioMuted = false;
     let isVideoOff = false;
     let currentFacingMode = 'user';
+    let videoDevices = [];
+    let currentDeviceIndex = -1;
     let isHandRaised = false;
     let unreadChatCount = 0;
-    let totalLikes = 0;
 
-    const streamsMap = {};       // { [id]: { stream, label, isLocal } }
-    const raisedHands = {};      // { [id]: boolean }
-    const pendingCandidates = {};// { [userId]: RTCIceCandidate[] }
+    const streamsMap = {};        // { [id]: { stream, label, isLocal } }
+    const raisedHands = {};       // { [id]: boolean }
+    const pendingCandidates = {}; // { [userId]: RTCIceCandidate[] }
     let manualFocusId = null;
 
     const peers = {};     // { [userId]: RTCPeerConnection }
@@ -818,13 +828,44 @@
 
     closeChatBtn.addEventListener('click', () => setChatOpen(false));
 
-    function updateHandToast() {
-      const activeNames = Object.entries(raisedHands)
-        .filter(([, raised]) => raised)
-        .map(([id]) => (id === socket.id ? `${getDisplayName()} (ເຮົາ)` : (peerNames[id] || 'ຜູ້ໃຊ້')));
+    function playHandChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(740, ctx.currentTime);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.25);
+      } catch {
+        // ຂ້າມຖ້າ browser ບລັອກສຽງອັດຕະໂນມັດ
+      }
+    }
 
-      if (activeNames.length > 0) {
-        handToast.textContent = `✋ ຍົກມື: ${activeNames.join(', ')}`;
+    function updateHandToast() {
+      const othersRaisedNames = Object.entries(raisedHands)
+        .filter(([id, raised]) => raised && id !== socket.id)
+        .map(([id]) => peerNames[id] || 'ໝູ່');
+
+      const allRaisedNames = Object.entries(raisedHands)
+        .filter(([, raised]) => raised)
+        .map(([id]) => (id === socket.id ? `${getDisplayName()} (ເຮົາ)` : (peerNames[id] || 'ໝູ່')));
+
+      if (othersRaisedNames.length > 0) {
+        remoteHandBanner.textContent = `✋ ${othersRaisedNames.join(', ')} ກຳລັງຍົກມື!`;
+        remoteHandBanner.classList.remove('hidden');
+      } else {
+        remoteHandBanner.classList.add('hidden');
+      }
+
+      if (allRaisedNames.length > 0) {
+        handToast.textContent = `✋ ຍົກມື: ${allRaisedNames.join(', ')}`;
         handToast.classList.remove('hidden');
       } else {
         handToast.classList.add('hidden');
@@ -967,8 +1008,6 @@
           await startMedia();
           chatMessages.innerHTML = '';
           unreadChatCount = 0;
-          totalLikes = 0;
-          likeCountText.textContent = '0';
           chatBadge.classList.add('hidden');
           showRoomScreen(res.roomId);
         } catch (err) {
@@ -980,6 +1019,68 @@
       });
     }
 
+    async function refreshVideoDevices() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+        return [];
+      }
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        videoDevices = devices.filter((d) => d.kind === 'videoinput');
+        return videoDevices;
+      } catch (err) {
+        console.error('enumerateDevices error:', err);
+        return [];
+      }
+    }
+
+    function getFacingModeFromLabel(label = '') {
+      const lower = label.toLowerCase();
+      if (
+        lower.includes('back') ||
+        lower.includes('rear') ||
+        lower.includes('environment') ||
+        lower.includes('ຫຼັງ')
+      ) {
+        return 'environment';
+      }
+      if (
+        lower.includes('front') ||
+        lower.includes('user') ||
+        lower.includes('face') ||
+        lower.includes('ໜ້າ')
+      ) {
+        return 'user';
+      }
+      return null;
+    }
+
+    async function requestCameraStream({ deviceId = null, facingMode = null }) {
+      const attempts = [];
+
+      if (deviceId) {
+        attempts.push({ video: { deviceId: { exact: deviceId } }, audio: false });
+        attempts.push({ video: { deviceId: { ideal: deviceId } }, audio: false });
+      }
+      if (facingMode) {
+        attempts.push({ video: { facingMode: { exact: facingMode } }, audio: false });
+        attempts.push({ video: { facingMode: { ideal: facingMode } }, audio: false });
+      }
+      attempts.push({ video: true, audio: false });
+
+      let lastError = null;
+      for (const constraints of attempts) {
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia(constraints);
+          if (stream && stream.getVideoTracks().length > 0) {
+            return stream;
+          }
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw lastError || new Error('ບໍ່ສາມາດເປີດກ້ອງໄດ້');
+    }
+
     async function startMedia(facingMode = currentFacingMode) {
       if (localStream) {
         const labelName = getDisplayName();
@@ -988,7 +1089,7 @@
       }
       const labelName = getDisplayName();
       localStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode },
+        video: { facingMode: { ideal: facingMode } },
         audio: true
       });
       currentFacingMode = facingMode;
@@ -998,66 +1099,88 @@
       muteAudioBtn.classList.remove('danger');
       toggleVideoBtn.textContent = 'ກ້ອງ';
       toggleVideoBtn.classList.remove('danger');
+      await refreshVideoDevices();
       setStreamEntry('local', `${labelName} (You)`, localStream, true);
       return localStream;
     }
 
-   switchCameraBtn.addEventListener('click', async () => {
+    switchCameraBtn.addEventListener('click', async () => {
       if (isSharingScreen) {
         alert('ກະລຸນາຢຸດແຊຣ໌ຈໍກ່ອນສະຫຼັບກ້ອງ');
         return;
       }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        alert('Browser ຫຼື ແອັບນີ້ບໍ່ຮອງຮັບການສະຫຼັບກ້ອງ');
+        alert('Browser ຫຼື ແອັບນີ້ບໍ່ຮອງຮັບການເຂົ້າເຖິງກ້ອງ');
         return;
       }
 
-      const nextMode = currentFacingMode === 'user' ? 'environment' : 'user';
+      const oldVideoTracks = localStream ? [...localStream.getVideoTracks()] : [];
+      const oldAudioTracks = localStream ? [...localStream.getAudioTracks()] : [];
 
       try {
-        // ປິດ video track ເກົ່າກ່ອນເພື່ອຫຼຸດການຊົນກັນຂອງກ້ອງໃນມືຖື/WebView
-        if (localStream) {
-          localStream.getVideoTracks().forEach((t) => t.stop());
+        await refreshVideoDevices();
+
+        let targetDevice = null;
+        let targetFacing = null;
+
+        if (videoDevices.length > 1) {
+          if (currentDeviceIndex < 0) {
+            const activeTrack = oldVideoTracks[0];
+            const activeSettings = activeTrack && activeTrack.getSettings ? activeTrack.getSettings() : {};
+            const foundIdx = videoDevices.findIndex((d) => d.deviceId === activeSettings.deviceId);
+            currentDeviceIndex = foundIdx >= 0 ? foundIdx : 0;
+          }
+          currentDeviceIndex = (currentDeviceIndex + 1) % videoDevices.length;
+          targetDevice = videoDevices[currentDeviceIndex];
+          targetFacing = getFacingModeFromLabel(targetDevice.label);
+        } else {
+          targetFacing = currentFacingMode === 'user' ? 'environment' : 'user';
         }
 
-        let newVideoStream;
-        try {
-          newVideoStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: nextMode } },
-            audio: false
-          });
-        } catch {
-          // ຖ້າ ideal ບໍ່ຜ່ານ ໃຫ້ລອງແບບທົ່ວໄປ
-          newVideoStream = await navigator.mediaDevices.getUserMedia({
-            video: true,
-            audio: false
-          });
-        }
+        oldVideoTracks.forEach((t) => t.stop());
+
+        const newVideoStream = await requestCameraStream({
+          deviceId: targetDevice ? targetDevice.deviceId : null,
+          facingMode: targetFacing
+        });
 
         const nextVideoTrack = newVideoStream.getVideoTracks()[0];
-        if (!nextVideoTrack) {
-          throw new Error('No video track');
-        }
         nextVideoTrack.enabled = !isVideoOff;
 
-        // ສ້າງ localStream ໃໝ່ໂດຍຮັກສາ audioTrack ເກົ່າໄວ້ (ຖ້າມີ)
-        const existingAudioTracks = localStream ? localStream.getAudioTracks() : [];
-        const combinedStream = new MediaStream([
-          nextVideoTrack,
-          ...existingAudioTracks
-        ]);
+        const nextSettings = nextVideoTrack.getSettings ? nextVideoTrack.getSettings() : {};
+        if (nextSettings.deviceId) {
+          await refreshVideoDevices();
+          const idx = videoDevices.findIndex((d) => d.deviceId === nextSettings.deviceId);
+          if (idx >= 0) currentDeviceIndex = idx;
+        }
 
-        localStream = combinedStream;
-        currentFacingMode = nextMode;
+        currentFacingMode =
+          nextSettings.facingMode ||
+          targetFacing ||
+          (currentFacingMode === 'user' ? 'environment' : 'user');
+
+        localStream = new MediaStream([nextVideoTrack, ...oldAudioTracks]);
 
         await replaceVideoTrackForAllPeers(nextVideoTrack);
 
         const labelName = getDisplayName();
-        const camTag = nextMode === 'environment' ? 'ກ້ອງຫຼັງ' : 'ກ້ອງໜ້າ';
+        const camTag = currentFacingMode === 'environment' ? 'ກ້ອງຫຼັງ' : 'ກ້ອງໜ້າ';
         setStreamEntry('local', `${labelName} (You • ${camTag})`, localStream, true);
       } catch (err) {
         console.error('Switch camera error:', err);
-        alert('ບໍ່ສາມາດສະຫຼັບກ້ອງໄດ້: ' + (err.message || 'ກ້ອງບໍ່ພ້ອມໃຊ້ງານ'));
+
+        try {
+          const fallbackStream = await requestCameraStream({ facingMode: currentFacingMode });
+          const fallbackTrack = fallbackStream.getVideoTracks()[0];
+          fallbackTrack.enabled = !isVideoOff;
+          localStream = new MediaStream([fallbackTrack, ...oldAudioTracks]);
+          await replaceVideoTrackForAllPeers(fallbackTrack);
+          setStreamEntry('local', `${getDisplayName()} (You)`, localStream, true);
+        } catch (restoreErr) {
+          console.error('Restore camera error:', restoreErr);
+        }
+
+        alert('ບໍ່ສາມາດສະຫຼັບກ້ອງໄດ້ໃນອຸປະກອນນີ້');
       }
     });
 
@@ -1076,9 +1199,17 @@
       });
     });
 
-    socket.on('hand-status', ({ senderId, raised }) => {
+    socket.on('hand-status', ({ senderId, senderName, raised }) => {
+      if (senderName && !peerNames[senderId]) {
+        peerNames[senderId] = senderName;
+      }
+      const wasRaised = !!raisedHands[senderId];
       raisedHands[senderId] = !!raised;
       renderStageAndPips();
+
+      if (!wasRaised && raisedHands[senderId] && senderId !== socket.id) {
+        playHandChime();
+      }
     });
 
     function triggerLike() {
@@ -1090,9 +1221,6 @@
     }
 
     function spawnFloatingLike(senderName) {
-      totalLikes += 1;
-      likeCountText.textContent = String(totalLikes);
-
       const el = document.createElement('div');
       el.className = 'floating-like';
       el.style.left = `${Math.floor(Math.random() * 85)}px`;
@@ -1106,7 +1234,6 @@
     }
 
     likeBtn.addEventListener('click', triggerLike);
-    chatLikeBtn.addEventListener('click', triggerLike);
 
     socket.on('like-received', ({ senderName }) => {
       spawnFloatingLike(senderName);
@@ -1159,7 +1286,6 @@
       };
 
       pc.oniceconnectionstatechange = () => {
-        console.log(`ICE state with ${targetId}:`, pc.iceConnectionState);
         if (pc.iceConnectionState === 'failed') {
           pc.restartIce();
         }
@@ -1247,7 +1373,6 @@
       else stopScreenShare();
     });
 
-    // ເມື່ອເຮົາເຂົ້າຫ້ອງແລ້ວ ເຫັນຄົນທີ່ຢູ່ໃນຫ້ອງກ່ອນແລ້ວ -> ສົ່ງ offer ຫາພວກເຂົາ
     socket.on('all-users', async (usersList) => {
       for (const u of usersList) {
         peerNames[u.id] = u.username;
@@ -1259,7 +1384,6 @@
       }
     });
 
-    // ເມື່ອມີຄົນໃໝ່ເຂົ້າຫ້ອງມາ -> ລໍຖ້າຮັບ offer ຈາກຄົນໃໝ່ (ບໍ່ຍິງ offer ຊ້ຳຊ້ອນ)
     socket.on('user-joined', ({ id, username }) => {
       peerNames[id] = username;
       createPeerConnection(id, username);
@@ -1401,8 +1525,10 @@
       }
       isHandRaised = false;
       manualFocusId = null;
+      currentDeviceIndex = -1;
       raiseHandBtn.classList.remove('active-hand');
       raiseHandBtn.textContent = '✋ ຍົກມື';
+      remoteHandBanner.classList.add('hidden');
       handToast.classList.add('hidden');
       mainVideo.srcObject = null;
       pipDock.innerHTML = '';
