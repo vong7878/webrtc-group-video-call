@@ -2,321 +2,463 @@
 <html lang="lo">
 <head>
   <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ໂທຫຼາຍຄົນ + ແຊຣ໌ໜ້າຈໍ + ແຊັດ</title>
+  <title>ສ້າງຫ້ອງ & ເຂົ້າຫ້ອງ ໂທວິດີໂອ</title>
   <style>
-    * { box-sizing: border-box; }
-    body {
-      font-family: sans-serif;
-      background: #121212;
-      color: #ffffff;
+    * {
+      box-sizing: border-box;
       margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100dvh;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= ໜ້າທຳອິດ ================= */
+    .home-screen {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       padding: 20px;
     }
-    h2 {
+
+    .home-card {
+      width: 100%;
+      max-width: 460px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .home-title {
       text-align: center;
-      margin-top: 0;
+      font-size: 21px;
+      margin-bottom: 6px;
     }
-    .controls {
-      margin-bottom: 20px;
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      justify-content: center;
+
+    .home-subtitle {
+      text-align: center;
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 18px;
     }
-    input, button {
+
+    .my-code-box {
+      background: #0f172a;
+      border: 1px dashed #475569;
+      border-radius: 10px;
       padding: 10px 14px;
-      border-radius: 8px;
-      border: none;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .my-code-badge {
+      font-family: monospace;
+      font-size: 14px;
+      font-weight: bold;
+      color: #38bdf8;
+      background: rgba(56, 189, 248, 0.12);
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+
+    .field-group {
+      margin-bottom: 14px;
+    }
+
+    .field-group label {
+      display: block;
+      font-size: 13px;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+
+    input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 9px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #fff;
       font-size: 14px;
     }
-    input {
-      background: #1f2937;
-      color: #fff;
-      border: 1px solid #374151;
+
+    input:focus {
+      outline: none;
+      border-color: #3b82f6;
     }
+
+    .action-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
     button {
-      background: #2563eb;
-      color: white;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 600;
       cursor: pointer;
+      color: #fff;
+      background: #2563eb;
+      transition: background 0.15s ease;
     }
+
     button:hover { background: #1d4ed8; }
-    button.screen { background: #059669; }
-    button.screen:hover { background: #047857; }
+    button.create-btn { background: #059669; }
+    button.create-btn:hover { background: #047857; }
+    button.screen { background: #0d9488; }
+    button.screen:hover { background: #0f766e; }
     button.danger { background: #dc2626; }
     button.danger:hover { background: #b91c1c; }
+    button.secondary { background: #475569; }
+    button.secondary:hover { background: #334155; }
 
-    .main-layout {
-      display: grid;
-      grid-template-columns: 1fr 340px;
-      gap: 20px;
-      max-width: 1300px;
-      margin: 0 auto;
-      align-items: start;
-    }
-    @media (max-width: 900px) {
-      .main-layout { grid-template-columns: 1fr; }
-    }
-
-    #videos {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 14px;
-    }
-    .video-card {
-      background: #1e1e1e;
-      padding: 10px;
-      border-radius: 12px;
-      border: 2px solid #333;
-    }
-    .video-card p {
-      margin: 0 0 8px 0;
-      font-size: 14px;
-      color: #e2e8f0;
-      font-weight: bold;
-    }
-    video {
-      width: 100%;
-      background: #000;
-      border-radius: 8px;
-    }
-
-    .chat-box {
-      background: #1e1e1e;
-      border: 2px solid #333;
-      border-radius: 12px;
-      display: flex;
-      flex-direction: column;
-      height: 520px;
-    }
-    .chat-header {
-      padding: 12px 14px;
-      border-bottom: 1px solid #333;
-      font-weight: bold;
-      background: #262626;
-      border-radius: 10px 10px 0 0;
-    }
-    #chatMessages {
-      flex: 1;
-      overflow-y: auto;
+    .created-room-box {
+      margin-top: 16px;
       padding: 12px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid #10b981;
+    }
+
+    .created-room-code {
+      font-family: monospace;
+      font-size: 18px;
+      font-weight: bold;
+      color: #34d399;
+      letter-spacing: 1px;
+      margin: 6px 0 10px;
+    }
+
+    .created-room-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .status-msg {
+      margin-top: 12px;
+      font-size: 13px;
+      color: #fca5a5;
+      min-height: 18px;
+    }
+
+    /* ================= ໜ້າຫ້ອງໂທ ================= */
+    .room-screen {
+      flex: 1;
       display: flex;
       flex-direction: column;
+      min-height: 100dvh;
+    }
+
+    .room-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      font-size: 13px;
+    }
+
+    .room-info {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 10px;
     }
 
-    /* ແຍກຂໍ້ຄວາມຂອງເຮົາ vs ຄົນອື່ນ */
+    .pill {
+      background: #0f172a;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+
+    .main-layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 12px;
+      padding: 12px;
+      min-height: 0;
+    }
+
+    .video-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      align-content: start;
+      width: 100%;
+    }
+
+    .video-card {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #1e293b;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid #334155;
+    }
+
+    .video-card video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      background: #000;
+    }
+
+    .video-label {
+      position: absolute;
+      left: 8px;
+      bottom: 8px;
+      background: rgba(15, 23, 42, 0.78);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .chat-panel {
+      display: flex;
+      flex-direction: column;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      overflow: hidden;
+      max-height: calc(100dvh - 135px);
+    }
+
+    .chat-header {
+      padding: 10px 12px;
+      font-weight: bold;
+      background: #263549;
+      border-bottom: 1px solid #334155;
+      font-size: 14px;
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
     .msg {
       max-width: 82%;
       padding: 8px 11px;
       border-radius: 10px;
       font-size: 13px;
     }
+
     .msg-other {
       align-self: flex-start;
-      background: #2a2a2a;
+      background: #334155;
       border-bottom-left-radius: 2px;
     }
+
     .msg-self {
       align-self: flex-end;
       background: #1d4ed8;
       border-bottom-right-radius: 2px;
     }
+
     .msg-meta {
       font-size: 11px;
       color: #cbd5e1;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
+
     .msg-self .msg-meta {
       color: #dbeafe;
       text-align: right;
     }
+
     .msg-text {
       word-break: break-word;
-      color: #ffffff;
     }
 
     .chat-form {
       display: flex;
       gap: 8px;
       padding: 10px;
-      border-top: 1px solid #333;
+      border-top: 1px solid #334155;
     }
-    .chat-form input {
-      flex: 1;
-      min-width: 0;
+
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 12px;
+      background: #1e293b;
+      border-top: 1px solid #334155;
     }
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
 
-body {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  font-family: system-ui, -apple-system, sans-serif;
-  background: #0f172a;
-  color: #f8fafc;
-  overflow-x: hidden;
-}
+    @media (max-width: 900px) {
+      .main-layout {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(220px, 38dvh);
+      }
+      .chat-panel {
+        max-height: 38dvh;
+      }
+    }
 
-/* ພື້ນທີ່ຫຼັກ: ຝັ່ງວິດີໂອ + ຝັ່ງແຊັດ */
-.main-layout {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 12px;
-  padding: 12px;
-  min-height: 0;
-}
-
-/* ຕາຕະລາງວິດີໂອແບບກຸ່ມ */
-.video-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 10px;
-  align-content: start;
-  width: 100%;
-}
-
-.video-card {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: #1e293b;
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.video-card video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-/* ກ່ອງແຊັດ */
-.chat-panel {
-  display: flex;
-  flex-direction: column;
-  background: #1e293b;
-  border-radius: 10px;
-  overflow: hidden;
-  max-height: calc(100dvh - 96px);
-}
-
-.chat-messages {
-  flex: 1;
-  overflow-y: auto;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-/* ແຖບປຸ່ມຄວບຄຸມດ້ານລຸ່ມ */
-.controls-bar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px 12px;
-  background: #1e293b;
-  border-top: 1px solid #334155;
-}
-
-.controls-bar button {
-  padding: 8px 14px;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 14px;
-}
-
-/* Tablet ແລະ ມືຖື (ໜ້າຈໍນ້ອຍກວ່າ 900px) */
-@media (max-width: 900px) {
-  .main-layout {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(220px, 38dvh);
-  }
-
-  .chat-panel {
-    max-height: 38dvh;
-  }
-}
-
-/* ມືຖືຂະໜາດນ້ອຍ (ໜ້າຈໍນ້ອຍກວ່າ 480px) */
-@media (max-width: 480px) {
-  .main-layout {
-    padding: 8px;
-    gap: 8px;
-  }
-
-  .video-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .controls-bar button {
-    flex: 1 1 calc(50% - 8px);
-    font-size: 13px;
-  }
-}
+    @media (max-width: 480px) {
+      .action-buttons {
+        grid-template-columns: 1fr;
+      }
+      .controls-bar button {
+        flex: 1 1 calc(50% - 8px);
+        font-size: 13px;
+      }
+    }
   </style>
 </head>
 <body>
-  <h2>ໂທວິດີໂອແບບຫຼາຍຄົນ + ແຊຣ໌ໜ້າຈໍ + ແຊັດ</h2>
+  <!-- ================= ໜ້າທຳອິດ ================= -->
+  <section id="homeScreen" class="home-screen">
+    <div class="home-card">
+      <h1 class="home-title">ໂທວິດີໂອ + ແຊຣ໌ໜ້າຈໍ + ແຊັດ</h1>
+      <p class="home-subtitle">ກົດສ້າງຫ້ອງແລ້ວສົ່ງລະຫັດໃຫ້ໝູ່ ຫຼື ໃສ່ລະຫັດຫ້ອງເພື່ອເຂົ້າຫາໝູ່</p>
 
-  <div class="controls">
-    <input type="text" id="nameInput" placeholder="ຊື່ຂອງທ່ານ (ເຊັ່ນ: Saisathone)" />
-    <input type="text" id="roomInput" placeholder="ລະຫັດຫ້ອງ" value="room1" />
-    <button id="joinBtn">ເຂົ້າຫ້ອງ & ເປີດກ້ອງ</button>
-    <button id="muteAudioBtn">ປິດ/ເປີດ ໄມ</button>
-    <button id="toggleVideoBtn">ປິດ/ເປີດ ກ້ອງ</button>
-    <button id="shareScreenBtn" class="screen">ແຊຣ໌ໜ້າຈໍ</button>
-    <button id="hangupBtn" class="danger">ອອກຈາກສາຍ</button>
-  </div>
+      <div class="my-code-box">
+        <span>ລະຫັດຂອງທ່ານ (ຄົນອື່ນບໍ່ເຫັນ):</span>
+        <span id="myUserCode" class="my-code-badge">ກຳລັງສ້າງ...</span>
+      </div>
 
-  <div class="main-layout">
-    <div id="videos"></div>
+      <div class="field-group">
+        <label for="nameInput">ຊື່ຂອງທ່ານ</label>
+        <input type="text" id="nameInput" placeholder="ເຊັ່ນ: Saisathone" />
+      </div>
 
-    <div class="chat-box">
-      <div class="chat-header">ແຊັດໃນຫ້ອງ</div>
-      <div id="chatMessages"></div>
-      <form class="chat-form" id="chatForm">
-        <input type="text" id="chatInput" placeholder="ພິມຂໍ້ຄວາມ..." autocomplete="off" />
-        <button type="submit">ສົ່ງ</button>
-      </form>
+      <div class="field-group">
+        <label for="roomInput">ລະຫັດຫ້ອງທີ່ໄດ້ຈາກໝູ່</label>
+        <input type="text" id="roomInput" placeholder="ໃສ່ລະຫັດຫ້ອງ ເຊັ່ນ: RM-4A92BC" autocomplete="off" />
+      </div>
+
+      <div class="action-buttons">
+        <button id="createRoomBtn" class="create-btn" type="button">ສ້າງຫ້ອງ</button>
+        <button id="joinRoomBtn" type="button">ເຂົ້າຫ້ອງ</button>
+      </div>
+
+      <div id="createdRoomBox" class="created-room-box hidden">
+        <div style="font-size: 13px; color: #cbd5e1;">ສົ່ງລະຫັດຫ້ອງນີ້ໃຫ້ໝູ່ເພື່ອເຂົ້າຫ້ອງ:</div>
+        <div id="createdRoomCode" class="created-room-code"></div>
+        <div class="created-room-actions">
+          <button id="copyRoomCodeBtn" class="secondary" type="button" style="flex:1;">ຄັດລອກລະຫັດ</button>
+          <button id="enterCreatedRoomBtn" class="create-btn" type="button" style="flex:1;">ເຂົ້າຫ້ອງເລີຍ</button>
+        </div>
+      </div>
+
+      <div id="homeStatus" class="status-msg"></div>
     </div>
-  </div>
+  </section>
+
+  <!-- ================= ໜ້າຫ້ອງໂທ ================= -->
+  <section id="roomScreen" class="room-screen hidden">
+    <div class="room-topbar">
+      <div class="room-info">
+        <span class="pill">ລະຫັດຫ້ອງ: <strong id="activeRoomLabel">-</strong></span>
+        <span class="pill">ລະຫັດຂອງທ່ານ: <strong id="roomUserCodeLabel">-</strong></span>
+      </div>
+      <button id="backHomeBtn" class="secondary" type="button">ກັບໄປໜ້າທຳອິດ</button>
+    </div>
+
+    <div class="main-layout">
+      <div id="videos" class="video-grid"></div>
+
+      <div class="chat-panel">
+        <div class="chat-header">ແຊັດໃນຫ້ອງ</div>
+        <div id="chatMessages" class="chat-messages"></div>
+        <form id="chatForm" class="chat-form">
+          <input type="text" id="chatInput" placeholder="ພິມຂໍ້ຄວາມ..." autocomplete="off" />
+          <button type="submit">ສົ່ງ</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <button id="muteAudioBtn" type="button">ປິດ/ເປີດ ໄມ</button>
+      <button id="toggleVideoBtn" type="button">ປິດ/ເປີດ ກ້ອງ</button>
+      <button id="shareScreenBtn" class="screen" type="button">ແຊຣ໌ໜ້າຈໍ</button>
+      <button id="hangupBtn" class="danger" type="button">ອອກຈາກສາຍ</button>
+    </div>
+  </section>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
-    const videosContainer = document.getElementById('videos');
+
+    const homeScreen = document.getElementById('homeScreen');
+    const roomScreen = document.getElementById('roomScreen');
+    const myUserCodeEl = document.getElementById('myUserCode');
+    const roomUserCodeLabel = document.getElementById('roomUserCodeLabel');
     const nameInput = document.getElementById('nameInput');
     const roomInput = document.getElementById('roomInput');
+    const createRoomBtn = document.getElementById('createRoomBtn');
+    const joinRoomBtn = document.getElementById('joinRoomBtn');
+    const createdRoomBox = document.getElementById('createdRoomBox');
+    const createdRoomCodeEl = document.getElementById('createdRoomCode');
+    const copyRoomCodeBtn = document.getElementById('copyRoomCodeBtn');
+    const enterCreatedRoomBtn = document.getElementById('enterCreatedRoomBtn');
+    const homeStatusEl = document.getElementById('homeStatus');
+
+    const activeRoomLabel = document.getElementById('activeRoomLabel');
+    const backHomeBtn = document.getElementById('backHomeBtn');
+    const videosContainer = document.getElementById('videos');
     const shareScreenBtn = document.getElementById('shareScreenBtn');
     const chatMessages = document.getElementById('chatMessages');
     const chatForm = document.getElementById('chatForm');
     const chatInput = document.getElementById('chatInput');
 
-    let localStream;
-    let screenStream;
-    let isSharingScreen = false;
-    let currentRoom;
+    let myUserCode = '';
     let myName = '';
+    let currentRoom = '';
+    let localStream = null;
+    let screenStream = null;
+    let isSharingScreen = false;
 
     const peers = {};     // { [userId]: RTCPeerConnection }
     const peerNames = {}; // { [userId]: username }
 
     const rtcConfig = {
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' }
-      ]
+      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
     };
+
+    socket.on('init-user', ({ userCode }) => {
+      myUserCode = userCode;
+      myUserCodeEl.textContent = userCode;
+      roomUserCodeLabel.textContent = userCode;
+    });
 
     function getDisplayName() {
       const typed = nameInput.value.trim();
@@ -325,7 +467,90 @@ body {
         return myName;
       }
       if (myName) return myName;
-      return socket.id ? `ຜູ້ໃຊ້ ${socket.id.slice(0, 5)}` : 'ເຮົາ';
+      return myUserCode || (socket.id ? `ຜູ້ໃຊ້ ${socket.id.slice(0, 5)}` : 'ເຮົາ');
+    }
+
+    function showRoomScreen(roomId) {
+      currentRoom = roomId;
+      activeRoomLabel.textContent = roomId;
+      homeStatusEl.textContent = '';
+      homeScreen.classList.add('hidden');
+      roomScreen.classList.remove('hidden');
+    }
+
+    function showHomeScreen() {
+      roomScreen.classList.add('hidden');
+      homeScreen.classList.remove('hidden');
+    }
+
+    // ກົດສ້າງຫ້ອງ
+    createRoomBtn.addEventListener('click', () => {
+      const username = getDisplayName();
+      homeStatusEl.textContent = '';
+
+      socket.emit('create-room', { username }, (res) => {
+        if (!res || !res.ok) {
+          homeStatusEl.textContent = res?.error || 'ບໍ່ສາມາດສ້າງຫ້ອງໄດ້';
+          return;
+        }
+        createdRoomCodeEl.textContent = res.roomId;
+        roomInput.value = res.roomId;
+        createdRoomBox.classList.remove('hidden');
+      });
+    });
+
+    copyRoomCodeBtn.addEventListener('click', async () => {
+      const code = createdRoomCodeEl.textContent.trim();
+      if (!code) return;
+      try {
+        await navigator.clipboard.writeText(code);
+        copyRoomCodeBtn.textContent = 'ຄັດລອກແລ້ວ!';
+        setTimeout(() => {
+          copyRoomCodeBtn.textContent = 'ຄັດລອກລະຫັດ';
+        }, 1500);
+      } catch {
+        homeStatusEl.textContent = `ລະຫັດຫ້ອງ: ${code}`;
+      }
+    });
+
+    enterCreatedRoomBtn.addEventListener('click', () => {
+      const code = createdRoomCodeEl.textContent.trim();
+      if (code) enterRoom(code);
+    });
+
+    // ກົດເຂົ້າຫ້ອງ (ຕ້ອງໃສ່ລະຫັດຫ້ອງທີ່ໝູ່ສົ່ງໃຫ້)
+    joinRoomBtn.addEventListener('click', () => {
+      const code = roomInput.value.trim().toUpperCase();
+      if (!code) {
+        homeStatusEl.textContent = 'ກະລຸນາໃສ່ລະຫັດຫ້ອງທີ່ໝູ່ສົ່ງໃຫ້ກ່ອນ';
+        return;
+      }
+      enterRoom(code);
+    });
+
+    async function enterRoom(roomId) {
+      const username = getDisplayName();
+      homeStatusEl.style.color = '#93c5fd';
+      homeStatusEl.textContent = 'ກຳລັງກວດສອບລະຫັດຫ້ອງ ແລະ ເປີດກ້ອງ...';
+
+      socket.emit('join-room', { roomId, username }, async (res) => {
+        if (!res || !res.ok) {
+          homeStatusEl.style.color = '#fca5a5';
+          homeStatusEl.textContent = res?.error || 'ລະຫັດຫ້ອງບໍ່ຖືກຕ້ອງ';
+          return;
+        }
+
+        try {
+          await startMedia();
+          chatMessages.innerHTML = '';
+          showRoomScreen(res.roomId);
+        } catch (err) {
+          socket.emit('leave-room');
+          homeStatusEl.style.color = '#fca5a5';
+          homeStatusEl.textContent = 'ບໍ່ສາມາດເປີດກ້ອງ/ໄມໄດ້ (ກະລຸນາອະນຸຍາດສິດໃນ Browser)';
+          console.error(err);
+        }
+      });
     }
 
     async function startMedia() {
@@ -349,18 +574,19 @@ body {
         card.className = 'video-card';
         card.id = `card-${id}`;
 
-        const title = document.createElement('p');
-        title.id = `title-${id}`;
-        title.textContent = label;
-
         const video = document.createElement('video');
         video.id = `video-${id}`;
         video.autoplay = true;
         video.playsInline = true;
         video.muted = isMuted;
 
-        card.appendChild(title);
+        const title = document.createElement('div');
+        title.className = 'video-label';
+        title.id = `title-${id}`;
+        title.textContent = label;
+
         card.appendChild(video);
+        card.appendChild(title);
         videosContainer.appendChild(card);
       } else {
         const title = document.getElementById(`title-${id}`);
@@ -451,14 +677,14 @@ body {
         isSharingScreen = true;
 
         await replaceVideoTrackForAllPeers(screenTrack);
-        addVideoElement('local', `${getDisplayName()} (ກຳລັງແຊຣ໌ໜ້າຈໍ)`, screenStream, true);
+        addVideoElement('local', `${getDisplayName()} (ແຊຣ໌ໜ້າຈໍ)`, screenStream, true);
         shareScreenBtn.textContent = 'ຢຸດແຊຣ໌ໜ້າຈໍ';
 
         screenTrack.onended = () => {
           stopScreenShare();
         };
       } catch (err) {
-        console.error('Screen share cancelled/error:', err);
+        console.error('Screen share error:', err);
       }
     }
 
@@ -485,15 +711,7 @@ body {
       else stopScreenShare();
     });
 
-    document.getElementById('joinBtn').addEventListener('click', async () => {
-      currentRoom = roomInput.value.trim();
-      if (!currentRoom) return alert('ກະລຸນາໃສ່ລະຫັດຫ້ອງກ່ອນ');
-
-      myName = getDisplayName();
-      await startMedia();
-      socket.emit('join-room', { roomId: currentRoom, username: myName });
-    });
-
+    // ເມື່ອເຮົາເຂົ້າຫ້ອງແລ້ວເຫັນຄົນທີ່ຢູ່ໃນຫ້ອງກ່ອນແລ້ວ
     socket.on('all-users', (usersList) => {
       for (const u of usersList) {
         peerNames[u.id] = u.username;
@@ -501,8 +719,14 @@ body {
       }
     });
 
+    // ເມື່ອມີໝູ່ເຂົ້າຫ້ອງຕາມມາ
+    socket.on('user-joined', ({ id, username }) => {
+      peerNames[id] = username;
+      createPeerConnection(id, username, false);
+    });
+
     socket.on('offer', async (payload) => {
-      await startMedia();
+      if (!localStream) await startMedia();
       const pc = createPeerConnection(payload.senderId, payload.senderName, false);
       await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
       const answer = await pc.createAnswer();
@@ -540,17 +764,15 @@ body {
       removeVideoElement(userId);
     });
 
-    // ສົ່ງ ແລະ ຮັບຂໍ້ຄວາມແຊັດ (ແຍກຝັ່ງຂວາ = ເຮົາ, ຝັ່ງຊ້າຍ = ຄົນອື່ນ)
     chatForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const text = chatInput.value.trim();
       if (!text) return;
 
-      const currentSenderName = getDisplayName();
       socket.emit('chat-message', {
-        roomId: currentRoom || roomInput.value.trim(),
+        roomId: currentRoom,
         message: text,
-        senderName: currentSenderName
+        senderName: getDisplayName()
       });
       chatInput.value = '';
     });
@@ -575,22 +797,19 @@ body {
       chatMessages.scrollTop = chatMessages.scrollHeight;
     });
 
-    // ປິດ/ເປີດ ໄມ
     document.getElementById('muteAudioBtn').addEventListener('click', () => {
       if (!localStream) return;
       const audioTrack = localStream.getAudioTracks()[0];
       if (audioTrack) audioTrack.enabled = !audioTrack.enabled;
     });
 
-    // ປິດ/ເປີດ ກ້ອງ
     document.getElementById('toggleVideoBtn').addEventListener('click', () => {
       if (!localStream) return;
       const videoTrack = localStream.getVideoTracks()[0];
       if (videoTrack) videoTrack.enabled = !videoTrack.enabled;
     });
 
-    // ອອກຈາກສາຍ
-    document.getElementById('hangupBtn').addEventListener('click', async () => {
+    async function cleanupCallAndReturnHome() {
       await stopScreenShare();
       Object.keys(peers).forEach((id) => {
         peers[id].close();
@@ -601,8 +820,14 @@ body {
         localStream.getTracks().forEach((track) => track.stop());
         localStream = null;
       }
-      removeVideoElement('local');
-    });
+      videosContainer.innerHTML = '';
+      currentRoom = '';
+      socket.emit('leave-room');
+      showHomeScreen();
+    }
+
+    document.getElementById('hangupBtn').addEventListener('click', cleanupCallAndReturnHome);
+    backHomeBtn.addEventListener('click', cleanupCallAndReturnHome);
   </script>
 </body>
 </html>
